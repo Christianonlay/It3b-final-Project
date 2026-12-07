@@ -1,6 +1,7 @@
 
 <?php
 session_start();
+
 require_once __DIR__ . '/config/database.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -24,23 +25,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_user'])) {
     $fullname = trim($_POST['fullname'] ?? '');
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
-    $role = $_POST['role'] ?? 'cashier';
+    $role = $_POST['role'] ?? 'staff';
 
     if ($fullname === '' || $username === '') {
         $error = "Full name and username are required.";
-    } elseif (!in_array($role, ['admin', 'cashier'], true)) {
+
+    } elseif (!in_array($role, ['admin', 'staff'], true)) {
         $error = "Invalid user role.";
+
     } elseif ($user_id === 0 && $password === '') {
         $error = "Password is required for a new user.";
+
     } else {
+
         try {
 
             if ($user_id > 0) {
 
-                // UPDATE USER
                 if ($password !== '') {
 
-                    $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+                    $hashedPassword = password_hash(
+                        $password,
+                        PASSWORD_DEFAULT
+                    );
 
                     $stmt = $pdo->prepare("
                         UPDATE users
@@ -77,12 +84,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_user'])) {
                     ]);
                 }
 
+                // UPDATE CURRENT SESSION IF USER EDITS OWN ACCOUNT
+                if ($user_id === (int)$_SESSION['user_id']) {
+                    $_SESSION['fullname'] = $fullname;
+                    $_SESSION['user_role'] = $role;
+                }
+
                 $message = "User updated successfully!";
 
             } else {
 
-                // ADD USER
-                $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+                $hashedPassword = password_hash(
+                    $password,
+                    PASSWORD_DEFAULT
+                );
 
                 $stmt = $pdo->prepare("
                     INSERT INTO users
@@ -117,8 +132,11 @@ if (isset($_GET['delete'])) {
     $delete_id = (int)$_GET['delete'];
 
     if ($delete_id === (int)$_SESSION['user_id']) {
+
         $error = "You cannot delete your own account.";
+
     } else {
+
         try {
 
             $stmt = $pdo->prepare("
@@ -128,10 +146,13 @@ if (isset($_GET['delete'])) {
 
             $stmt->execute([$delete_id]);
 
-            $message = "User deleted successfully!";
+            $message = $stmt->rowCount() > 0
+                ? "User deleted successfully!"
+                : "User not found.";
 
         } catch (PDOException $e) {
-            $error = "This user has existing transaction records and cannot be deleted.";
+
+            $error = "This user has existing records and cannot be deleted.";
         }
     }
 }
@@ -142,8 +163,7 @@ $search = trim($_GET['search'] ?? '');
 $stmt = $pdo->prepare("
     SELECT user_id, fullname, username, role, created_at
     FROM users
-    WHERE fullname LIKE ?
-       OR username LIKE ?
+    WHERE fullname LIKE ? OR username LIKE ?
     ORDER BY user_id DESC
 ");
 
@@ -168,293 +188,264 @@ if (isset($_GET['edit'])) {
     ");
 
     $stmt->execute([$edit_id]);
-    $editUser = $stmt->fetch();
-}
 
+    $editUser = $stmt->fetch();
+
+    if (!$editUser) {
+        $error = "User not found.";
+    }
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>User Management | ChickenCare</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>User Management | Chicken & Vitamins</title>
 </head>
 
-<body class="bg-light">
+<body>
 
-<div class="container-fluid">
-    <div class="row">
+    <h2>Chicken & Vitamins Management System</h2>
 
-        <!-- SIDEBAR -->
-        <div class="col-md-3 col-lg-2 bg-dark text-white min-vh-100 p-3">
+    <hr>
 
-            <h4 class="text-center mb-4">🐔 ChickenCare</h4>
-            <hr>
+    <!-- NAVIGATION -->
+    <nav>
+        <a href="dashboard.php">Dashboard</a> |
+        <a href="products.php">Vitamins</a> |
+        <a href="categories.php">Categories</a> |
+        <a href="transactions.php">Transactions</a> |
+        <a href="inventory.php">Inventory</a> |
+        <a href="reports.php">Reports</a> |
+        <a href="users.php">Users</a> |
+        <a href="logout.php">Logout</a>
+    </nav>
 
-            <div class="nav flex-column nav-pills">
+    <hr>
 
-                <a href="dashboard.php" class="nav-link text-white mb-2">🏠 Dashboard</a>
-                <a href="products.php" class="nav-link text-white mb-2">💊 Products</a>
-                <a href="categories.php" class="nav-link text-white mb-2">📂 Categories</a>
-                <a href="suppliers.php" class="nav-link text-white mb-2">🚚 Suppliers</a>
-                <a href="sales.php" class="nav-link text-white mb-2">🛒 Sales / Transaction</a>
-                <a href="inventory.php" class="nav-link text-white mb-2">📦 Inventory</a>
-                <a href="reports.php" class="nav-link text-white mb-2">📊 Reports</a>
-                <a href="users.php" class="nav-link active mb-2">👥 Users</a>
+    <h2>User Management</h2>
 
-                <hr>
-                <a href="logout.php" class="nav-link text-danger">🚪 Logout</a>
+    <p>Manage administrator and staff accounts.</p>
 
-            </div>
-        </div>
+    <!-- MESSAGES -->
+    <?php if ($message !== ''): ?>
+        <p>
+            <strong><?= htmlspecialchars($message) ?></strong>
+        </p>
+    <?php endif; ?>
 
-        <!-- MAIN CONTENT -->
-        <div class="col-md-9 col-lg-10 p-4">
+    <?php if ($error !== ''): ?>
+        <p>
+            <strong>Error: <?= htmlspecialchars($error) ?></strong>
+        </p>
+    <?php endif; ?>
 
-            <div class="mb-4">
-                <h2 class="fw-bold">User Management</h2>
-                <p class="text-muted">
-                    Manage administrator and cashier accounts.
-                </p>
-            </div>
+    <hr>
 
-            <!-- ALERTS -->
-            <?php if ($message): ?>
-                <div class="alert alert-success">
-                    <?= htmlspecialchars($message) ?>
-                </div>
+    <!-- USER FORM -->
+    <h3>
+        <?= $editUser ? 'Edit User' : 'Add New User' ?>
+    </h3>
+
+    <form method="POST">
+
+        <input
+            type="hidden"
+            name="user_id"
+            value="<?= htmlspecialchars((string)($editUser['user_id'] ?? 0)) ?>"
+        >
+
+        <p>
+            <label for="fullname">Full Name:</label><br>
+
+            <input
+                type="text"
+                name="fullname"
+                id="fullname"
+                value="<?= htmlspecialchars($editUser['fullname'] ?? '') ?>"
+                required
+            >
+        </p>
+
+        <p>
+            <label for="username">Username:</label><br>
+
+            <input
+                type="text"
+                name="username"
+                id="username"
+                value="<?= htmlspecialchars($editUser['username'] ?? '') ?>"
+                required
+            >
+        </p>
+
+        <p>
+            <label for="password">Password:</label><br>
+
+            <input
+                type="password"
+                name="password"
+                id="password"
+                <?= $editUser ? '' : 'required' ?>
+            >
+
+            <?php if ($editUser): ?>
+                <br>
+                <small>
+                    Leave blank to keep the current password.
+                </small>
             <?php endif; ?>
+        </p>
 
-            <?php if ($error): ?>
-                <div class="alert alert-danger">
-                    <?= htmlspecialchars($error) ?>
-                </div>
-            <?php endif; ?>
+        <p>
+            <label for="role">User Role:</label><br>
 
-            <div class="row g-4">
+            <select name="role" id="role" required>
 
-                <!-- USER FORM -->
-                <div class="col-lg-4">
+                <option
+                    value="staff"
+                    <?= ($editUser['role'] ?? 'staff') === 'staff' ? 'selected' : '' ?>
+                >
+                    Staff
+                </option>
 
-                    <div class="card shadow-sm border-0">
+                <option
+                    value="admin"
+                    <?= ($editUser['role'] ?? '') === 'admin' ? 'selected' : '' ?>
+                >
+                    Admin
+                </option>
 
-                        <div class="card-body">
+            </select>
+        </p>
 
-                            <h5 class="fw-bold mb-3">
-                                <?= $editUser ? 'Edit User' : 'Add New User' ?>
-                            </h5>
+        <button type="submit" name="save_user">
+            <?= $editUser ? 'Update User' : 'Save User' ?>
+        </button>
 
-                            <form method="POST">
+        <?php if ($editUser): ?>
+            <a href="users.php">Cancel</a>
+        <?php endif; ?>
 
-                                <input type="hidden"
-                                    name="user_id"
-                                    value="<?= htmlspecialchars((string)($editUser['user_id'] ?? 0)) ?>">
+    </form>
 
-                                <div class="mb-3">
-                                    <label class="form-label">Full Name</label>
+    <hr>
 
-                                    <input type="text"
-                                        name="fullname"
-                                        class="form-control"
-                                        value="<?= htmlspecialchars($editUser['fullname'] ?? '') ?>"
-                                        required>
-                                </div>
+    <!-- REGISTERED USERS -->
+    <h3>Registered Users</h3>
 
-                                <div class="mb-3">
-                                    <label class="form-label">Username</label>
+    <p>Total Users: <?= count($users) ?></p>
 
-                                    <input type="text"
-                                        name="username"
-                                        class="form-control"
-                                        value="<?= htmlspecialchars($editUser['username'] ?? '') ?>"
-                                        required>
-                                </div>
+    <!-- SEARCH -->
+    <form method="GET">
 
-                                <div class="mb-3">
-                                    <label class="form-label">
-                                        Password
-                                    </label>
+        <label for="search">Search Name or Username:</label>
 
-                                    <input type="password"
-                                        name="password"
-                                        class="form-control"
-                                        <?= $editUser ? '' : 'required' ?>>
+        <input
+            type="text"
+            name="search"
+            id="search"
+            value="<?= htmlspecialchars($search) ?>"
+            placeholder="Enter name or username"
+        >
 
-                                    <?php if ($editUser): ?>
-                                        <small class="text-muted">
-                                            Leave blank to keep the current password.
-                                        </small>
-                                    <?php endif; ?>
-                                </div>
+        <button type="submit">Search</button>
 
-                                <div class="mb-3">
-                                    <label class="form-label">User Role</label>
+        <a href="users.php">Reset</a>
 
-                                    <select name="role" class="form-select" required>
+    </form>
 
-                                        <option value="cashier"
-                                            <?= ($editUser['role'] ?? 'cashier') === 'cashier' ? 'selected' : '' ?>>
-                                            Cashier
-                                        </option>
+    <br>
 
-                                        <option value="admin"
-                                            <?= ($editUser['role'] ?? '') === 'admin' ? 'selected' : '' ?>>
-                                            Admin
-                                        </option>
+    <!-- USERS TABLE -->
+    <table border="1" cellpadding="8" cellspacing="0">
 
-                                    </select>
-                                </div>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Full Name</th>
+                <th>Username</th>
+                <th>Role</th>
+                <th>Date Created</th>
+                <th>Action</th>
+            </tr>
+        </thead>
 
-                                <button type="submit"
-                                    name="save_user"
-                                    class="btn btn-primary w-100">
-                                    <?= $editUser ? 'Update User' : 'Save User' ?>
-                                </button>
+        <tbody>
 
-                                <?php if ($editUser): ?>
-                                    <a href="users.php"
-                                        class="btn btn-secondary w-100 mt-2">
-                                        Cancel
-                                    </a>
-                                <?php endif; ?>
+            <?php if (!empty($users)): ?>
 
-                            </form>
+                <?php foreach ($users as $user): ?>
 
-                        </div>
-                    </div>
-                </div>
+                    <tr>
 
-                <!-- USERS TABLE -->
-                <div class="col-lg-8">
+                        <td>
+                            <?= (int)$user['user_id'] ?>
+                        </td>
 
-                    <div class="card shadow-sm border-0">
+                        <td>
+                            <?= htmlspecialchars($user['fullname']) ?>
+                        </td>
 
-                        <div class="card-body">
+                        <td>
+                            <?= htmlspecialchars($user['username']) ?>
+                        </td>
 
-                            <h5 class="fw-bold mb-3">Registered Users</h5>
+                        <td>
+                            <?= htmlspecialchars(ucfirst($user['role'])) ?>
+                        </td>
 
-                            <!-- SEARCH -->
-                            <form method="GET" class="input-group mb-3">
+                        <td>
+                            <?= !empty($user['created_at'])
+                                ? date('M d, Y', strtotime($user['created_at']))
+                                : 'N/A' ?>
+                        </td>
 
-                                <input type="text"
-                                    name="search"
-                                    class="form-control"
-                                    placeholder="Search name or username..."
-                                    value="<?= htmlspecialchars($search) ?>">
+                        <td>
 
-                                <button type="submit" class="btn btn-primary">
-                                    Search
-                                </button>
+                            <a href="users.php?edit=<?= (int)$user['user_id'] ?>">
+                                Edit
+                            </a>
 
-                                <a href="users.php" class="btn btn-secondary">
-                                    Reset
+                            <?php if ((int)$user['user_id'] !== (int)$_SESSION['user_id']): ?>
+
+                                |
+
+                                <a
+                                    href="users.php?delete=<?= (int)$user['user_id'] ?>"
+                                    onclick="return confirm('Are you sure you want to delete this user?')"
+                                >
+                                    Delete
                                 </a>
 
-                            </form>
+                            <?php endif; ?>
 
-                            <div class="table-responsive">
+                        </td>
 
-                                <table class="table table-hover align-middle">
+                    </tr>
 
-                                    <thead class="table-dark">
-                                        <tr>
-                                            <th>ID</th>
-                                            <th>Full Name</th>
-                                            <th>Username</th>
-                                            <th>Role</th>
-                                            <th>Date Created</th>
-                                            <th>Action</th>
-                                        </tr>
-                                    </thead>
+                <?php endforeach; ?>
 
-                                    <tbody>
+            <?php else: ?>
 
-                                        <?php if ($users): ?>
+                <tr>
+                    <td colspan="6">
+                        No users found.
+                    </td>
+                </tr>
 
-                                            <?php foreach ($users as $user): ?>
+            <?php endif; ?>
 
-                                                <tr>
+        </tbody>
 
-                                                    <td>
-                                                        #<?= $user['user_id'] ?>
-                                                    </td>
+    </table>
 
-                                                    <td class="fw-semibold">
-                                                        <?= htmlspecialchars($user['fullname']) ?>
-                                                    </td>
+    <hr>
 
-                                                    <td>
-                                                        <?= htmlspecialchars($user['username']) ?>
-                                                    </td>
-
-                                                    <td>
-                                                        <?php if ($user['role'] === 'admin'): ?>
-                                                            <span class="badge bg-primary">Admin</span>
-                                                        <?php else: ?>
-                                                            <span class="badge bg-success">Cashier</span>
-                                                        <?php endif; ?>
-                                                    </td>
-
-                                                    <td>
-                                                        <?= date('M d, Y', strtotime($user['created_at'])) ?>
-                                                    </td>
-
-                                                    <td>
-                                                        <div class="d-flex gap-1">
-
-                                                            <a href="users.php?edit=<?= $user['user_id'] ?>"
-                                                                class="btn btn-sm btn-warning">
-                                                                Edit
-                                                            </a>
-
-                                                            <?php if ((int)$user['user_id'] !== (int)$_SESSION['user_id']): ?>
-
-                                                                <a href="users.php?delete=<?= $user['user_id'] ?>"
-                                                                    class="btn btn-sm btn-danger"
-                                                                    onclick="return confirm('Are you sure you want to delete this user?')">
-                                                                    Delete
-                                                                </a>
-
-                                                            <?php endif; ?>
-
-                                                        </div>
-                                                    </td>
-
-                                                </tr>
-
-                                            <?php endforeach; ?>
-
-                                        <?php else: ?>
-
-                                            <tr>
-                                                <td colspan="6" class="text-center text-muted">
-                                                    No users found.
-                                                </td>
-                                            </tr>
-
-                                        <?php endif; ?>
-
-                                    </tbody>
-
-                                </table>
-
-                            </div>
-
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-        </div>
-    </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <p>Chicken & Vitamins Management System</p>
 
 </body>
 </html>

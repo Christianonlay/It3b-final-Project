@@ -1,10 +1,12 @@
 
 <?php
 session_start();
-require_once 'config/database.php';
 
+require_once __DIR__ . '/config/database.php';
+
+// IF ALREADY LOGGED IN, GO TO DASHBOARD
 if (isset($_SESSION['user_id'])) {
-    header("Location: index.php");
+    header("Location: dashboard.php");
     exit;
 }
 
@@ -16,30 +18,48 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $password = $_POST['password'] ?? '';
 
     if ($username === '' || $password === '') {
+
         $error = "Please enter your username and password.";
+
     } else {
 
-        $stmt = $pdo->prepare("
-            SELECT * FROM users
-            WHERE username = ?
-        ");
+        try {
 
-        $stmt->execute([$username]);
-        $user = $stmt->fetch();
+            $stmt = $pdo->prepare("
+                SELECT user_id, fullname, username, password, role
+                FROM users
+                WHERE username = ?
+                LIMIT 1
+            ");
 
-        if ($user && password_verify($password, $user['password'])) {
+            $stmt->execute([$username]);
 
-            session_regenerate_id(true);
+            $user = $stmt->fetch();
 
-            $_SESSION['user_id'] = $user['user_id'];
-            $_SESSION['fullname'] = $user['fullname'];
-            $_SESSION['user_role'] = $user['role'];
+            if ($user && password_verify($password, $user['password'])) {
 
-            header("Location: index.php");
-            exit;
+                // CREATE NEW SESSION ID
+                session_regenerate_id(true);
 
-        } else {
-            $error = "Invalid username or password!";
+                // SAVE USER INFORMATION
+                $_SESSION['user_id'] = $user['user_id'];
+                $_SESSION['fullname'] = $user['fullname'];
+                $_SESSION['user_role'] = $user['role'];
+
+                // REDIRECT TO DASHBOARD
+                header("Location: dashboard.php");
+                exit;
+
+            } else {
+
+                $error = "Invalid username or password.";
+
+            }
+
+        } catch (PDOException $e) {
+
+            $error = "Unable to process login. Please try again.";
+
         }
     }
 }
@@ -47,122 +67,67 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login | Chicken Vitamins System</title>
 
-    <style>
-        * {
-            box-sizing: border-box;
-            font-family: Arial, sans-serif;
-        }
-
-        body {
-            margin: 0;
-            background: #eef2f7;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-        }
-
-        .login-container {
-            background: white;
-            width: 380px;
-            padding: 35px;
-            border-radius: 12px;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
-        }
-
-        h2 {
-            text-align: center;
-            color: #203b63;
-            margin-bottom: 8px;
-        }
-
-        .subtitle {
-            text-align: center;
-            color: #777;
-            margin-bottom: 25px;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 7px;
-            font-weight: bold;
-        }
-
-        input {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #ccc;
-            border-radius: 6px;
-            margin-bottom: 18px;
-        }
-
-        button {
-            width: 100%;
-            padding: 13px;
-            background: #245b9e;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 16px;
-        }
-
-        button:hover {
-            background: #183f70;
-        }
-
-        .error {
-            background: #ffe3e3;
-            color: #c62828;
-            padding: 10px;
-            border-radius: 5px;
-            margin-bottom: 15px;
-            font-size: 14px;
-        }
-    </style>
+    <title>Login | Chicken & Vitamins</title>
 </head>
 
 <body>
 
-<div class="login-container">
+    <h2>Chicken & Vitamins Management System</h2>
 
-    <h2>Chicken Vitamins</h2>
-    <p class="subtitle">Sales and Inventory Management System</p>
+    <hr>
 
-    <?php if ($error): ?>
-        <div class="error">
-            <?= htmlspecialchars($error) ?>
-        </div>
+    <h3>Login</h3>
+
+    <p>Please enter your account information.</p>
+
+    <?php if ($error !== ''): ?>
+
+        <p>
+            <strong><?= htmlspecialchars($error) ?></strong>
+        </p>
+
     <?php endif; ?>
 
-    <form method="POST">
+    <form method="POST" action="">
 
-        <label>Username</label>
-        <input
-            type="text"
-            name="username"
-            placeholder="Enter username"
-            required
-        >
+        <p>
+            <label for="username">Username:</label><br>
 
-        <label>Password</label>
-        <input
-            type="password"
-            name="password"
-            placeholder="Enter password"
-            required
-        >
+            <input
+                type="text"
+                id="username"
+                name="username"
+                placeholder="Enter username"
+                value="<?= htmlspecialchars($_POST['username'] ?? '') ?>"
+                required
+                autofocus
+            >
+        </p>
+
+        <p>
+            <label for="password">Password:</label><br>
+
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter password"
+                required
+            >
+        </p>
 
         <button type="submit">Login</button>
 
     </form>
 
-</div>
+    <hr>
+
+    <p>Chicken & Vitamins Management System</p>
 
 </body>
 </html>
