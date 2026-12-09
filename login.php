@@ -1,11 +1,8 @@
 
 <?php
 session_start();
-<<<<<<< HEAD
-=======
 
 require_once __DIR__ . '/../config/database.php';
->>>>>>> 021855cc3a50908befb47d542e561d9aadce6e62
 
 require_once __DIR__ . '/config/database.php';
 
