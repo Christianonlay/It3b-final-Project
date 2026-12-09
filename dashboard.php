@@ -34,13 +34,13 @@ $transactions = $stmt->fetchAll();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard -manok</title>
+    <title>Dashboard -manok </title>
 </head>
 
 <body>
 
     <h1>
-        manok
+        manok pang pa bayot
     </h1>
 
     <hr>
@@ -66,7 +66,7 @@ $transactions = $stmt->fetchAll();
     <h2>Dashboard</h2>
 
     <p>
-        Welcome,
+       
         <?= htmlspecialchars($_SESSION['fullname'] ?? 'User') ?>!
     </p>
 

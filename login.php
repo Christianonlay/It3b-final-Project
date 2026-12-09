@@ -1,8 +1,6 @@
-
 <?php
-session_start();
 
-require_once __DIR__ . '/../config/database.php';
+session_start();
 
 require_once __DIR__ . '/config/database.php';
 
@@ -66,7 +64,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 ?>
-<<<<<<< HEAD
 
 <!DOCTYPE html>
 <html lang="en">
@@ -130,9 +127,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     <hr>
 
-    <p>Chicken & Vitamins Management System</p>
+    
 
 </body>
 </html>
-=======
->>>>>>> 021855cc3a50908befb47d542e561d9aadce6e62
