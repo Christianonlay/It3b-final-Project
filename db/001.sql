@@ -27,3 +27,37 @@ SELECT COUNT(DISTINCT chicken) AS total_chicken_types
 FROM transactions;
 
 
+//vitamimns
+-- Display all vitamins
+SELECT *
+FROM products
+ORDER BY product_name ASC;
+
+-- Search vitamins
+SELECT *
+FROM products
+WHERE product_name LIKE CONCAT('%', ?, '%');
+
+-- Add vitamin
+INSERT INTO products (
+    category_id,
+    product_name,
+    description,
+    price,
+    stock,
+    reorder_level,
+    expiration_date
+)
+VALUES (?, ?, ?, 0, ?, 0, NULL);
+
+-- Update vitamin
+UPDATE products
+SET
+    product_name = ?,
+    description = ?,
+    stock = ?
+WHERE product_id = ?;
+
+-- Delete vitamin
+DELETE FROM products
+WHERE product_id = ?;
