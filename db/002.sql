@@ -70,3 +70,4 @@ FROM products p
 LEFT JOIN transactions t
     ON p.product_id = t.vitamins_id
 GROUP BY p.product_id, p.product_name;
+
